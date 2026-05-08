@@ -1,0 +1,74 @@
+﻿@page "/favorites"
+@using DigitalLibrary.Models
+@using DigitalLibrary.Services
+@inject LibraryService LibraryService
+@inject NavigationManager Navigation
+
+<div class="catalog-container">
+    <h1 class="title">❤️ Избранное</h1>
+
+    @if (favoriteBooks.Any())
+    {
+        <div class="books-grid">
+            @foreach (var book in favoriteBooks)
+            {
+                <div class="book-card" @onclick="() => GoToBook(book.Id)">
+                    <div class="book-cover">
+                        @if (!string.IsNullOrEmpty(book.CoverUrl))
+                        {
+                            <img src="@book.CoverUrl" alt="@book.Title" />
+                        }
+                        else
+                        {
+                            <div class="placeholder-cover">📖</div>
+                        }
+                    </div>
+                    <div class="book-info">
+                        <h3 class="book-title">@book.Title</h3>
+                        <p class="book-author">@book.Author</p>
+                        <p class="book-year">📅 @book.Year г.</p>
+                        <div class="rating">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                if (i <= Math.Floor(book.AverageRating))
+                                {
+                                    <span class="star filled">★</span>
+                                }
+                                else
+                                {
+                                    <span class="star">☆</span>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="empty-state">
+            <p>😔 Пока нет избранных книг</p>
+            <button class="back-btn" @onclick="GoToCatalog">📚 Перейти в каталог</button>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Book> favoriteBooks = new();
+
+    protected override void OnInitialized()
+    {
+        favoriteBooks = LibraryService.GetFavorites();
+    }
+
+    private void GoToBook(int id)
+    {
+        Navigation.NavigateTo("/book/" + id);
+    }
+
+    private void GoToCatalog()
+    {
+        Navigation.NavigateTo("/");
+    }
+}

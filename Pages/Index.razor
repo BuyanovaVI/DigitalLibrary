@@ -1,0 +1,88 @@
+﻿@page "/"
+@using DigitalLibrary.Models
+@using DigitalLibrary.Services
+@inject LibraryService LibraryService
+@inject NavigationManager Navigation
+
+<div class="catalog-container">
+    <h1 class="title">📚 Электронная библиотека</h1>
+
+    <div class="search-bar">
+        <input type="text"
+               @bind="searchQuery"
+               @bind:event="oninput"
+               placeholder="🔍 Поиск по названию, автору или жанру..."
+               class="search-input" />
+    </div>
+
+    <div class="books-grid">
+        @foreach (var book in GetFilteredBooks())
+        {
+            <div class="book-card" @onclick="() => GoToBook(book.Id)">
+                <div class="book-cover">
+                    @if (!string.IsNullOrEmpty(book.CoverUrl))
+                    {
+                        <img src="@book.CoverUrl" alt="@book.Title" />
+                    }
+                    else
+                    {
+                        <div class="placeholder-cover">📖</div>
+                    }
+                </div>
+                <div class="book-info">
+                    <h3 class="book-title">@book.Title</h3>
+                    <p class="book-author">@book.Author</p>
+                    <p class="book-year">📅 @book.Year г.</p>
+                    <p class="book-views">👁️ @book.Views просмотров</p>
+                    <div class="rating">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            if (i <= Math.Floor(book.AverageRating))
+                            {
+                                <span class="star filled">★</span>
+                            }
+                            else
+                            {
+                                <span class="star">☆</span>
+                            }
+                        }
+                        <span class="rating-value">(@book.AverageRating.ToString("0.0"))</span>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (!GetFilteredBooks().Any())
+    {
+        <div class="empty-state">
+            <p>📭 Книги не найдены</p>
+        </div>
+    }
+</div>
+
+@code {
+    private string searchQuery = "";
+    private List<Book> allBooks = new();
+
+    protected override void OnInitialized()
+    {
+        allBooks = LibraryService.GetAllBooks();
+    }
+
+    private List<Book> GetFilteredBooks()
+    {
+        if (string.IsNullOrWhiteSpace(searchQuery))
+            return allBooks;
+
+        return allBooks.Where(b =>
+            b.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+            b.Author.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+            b.Genre.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private void GoToBook(int id)
+    {
+        Navigation.NavigateTo("/book/" + id);
+    }
+}

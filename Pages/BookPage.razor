@@ -1,0 +1,213 @@
+﻿@page "/book/{id:int}"
+@using DigitalLibrary.Models
+@using DigitalLibrary.Services
+@inject LibraryService LibraryService
+@inject NavigationManager Navigation
+
+@if (book == null)
+{
+    <div class="loading">Загрузка...</div>
+}
+else
+{
+    <div class="book-page">
+        <button class="back-btn" @onclick="GoBack">← Назад к каталогу</button>
+
+        <div class="book-header">
+            <div class="book-cover-large">
+                @if (!string.IsNullOrEmpty(book.CoverUrl))
+                {
+                    <img src="@book.CoverUrl" alt="@book.Title"
+                         onerror="this.onerror=null; this.src='/images/placeholder.jpg';" />
+                }
+                else
+                {
+                    <div class="placeholder-cover-large">📖</div>
+                }
+            </div>
+
+            <div class="book-details">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h1>@book.Title</h1>
+                    <button class="favorite-btn @(IsFavorite ? "active" : "")" @onclick="ToggleFavorite">
+                        @(IsFavorite ? "❤️" : "🤍")
+                    </button>
+                </div>
+                <h2>@book.Author</h2>
+                <div class="meta">
+                    <span class="year">📅 @book.Year г.</span>
+                    <span class="genre">🏷️ @book.Genre</span>
+                    <span class="views">👁️ @book.Views просмотров</span>
+                </div>
+
+                <div class="rating-large">
+                    <strong>Рейтинг:</strong>
+                    @for (int i = 1; i <= 5; i++)
+                    {
+                        if (i <= Math.Floor(book.AverageRating))
+                        {
+                            <span class="star filled">★</span>
+                        }
+                        else
+                        {
+                            <span class="star">☆</span>
+                        }
+                    }
+                    <span class="rating-value">(@book.AverageRating.ToString("0.0") из 5)</span>
+                </div>
+
+                <button class="download-btn" @onclick="DownloadPdf">
+                    📥 Скачать PDF
+                </button>
+            </div>
+        </div>
+
+        @if (book.Quotes.Any())
+        {
+            <div class="quotes-section">
+                <h3>📝 Цитаты из книги</h3>
+                <div class="quotes-list">
+                    @foreach (var quote in book.Quotes)
+                    {
+                        <div class="quote-card">
+                            <span class="quote-icon">❝</span>
+                            <p class="quote-text">@quote</p>
+                            <span class="quote-icon">❞</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="book-description">
+            <h3>📖 О книге</h3>
+            <p>@book.Description</p>
+        </div>
+
+        <div class="reviews-section">
+            <h3>💬 Отзывы и оценки (@book.Reviews.Count)</h3>
+
+            <div class="add-review">
+                <h4>Оставить отзыв</h4>
+                <input type="text" @bind="newUserName" placeholder="Ваше имя" class="review-input" />
+
+                <div class="rating-input">
+                    <span>Ваша оценка: </span>
+                    <div class="stars-input">
+                        <button class="rating-btn @(currentRating >= 1 ? "active" : "")" @onclick="() => SetRating(1)">★</button>
+                        <button class="rating-btn @(currentRating >= 2 ? "active" : "")" @onclick="() => SetRating(2)">★</button>
+                        <button class="rating-btn @(currentRating >= 3 ? "active" : "")" @onclick="() => SetRating(3)">★</button>
+                        <button class="rating-btn @(currentRating >= 4 ? "active" : "")" @onclick="() => SetRating(4)">★</button>
+                        <button class="rating-btn @(currentRating >= 5 ? "active" : "")" @onclick="() => SetRating(5)">★</button>
+                    </div>
+                </div>
+
+                <textarea @bind="newComment" placeholder="Ваш комментарий..." rows="3" class="review-textarea"></textarea>
+                <button class="submit-review-btn" @onclick="SubmitReview">✍️ Отправить отзыв</button>
+            </div>
+
+            <div class="reviews-list">
+                @foreach (var review in book.Reviews.OrderByDescending(r => r.Date))
+                {
+                    <div class="review-card">
+                        <div class="review-header">
+                            <div class="review-user-info">
+                                <strong class="reviewer-name">@review.UserName</strong>
+                                <div class="review-rating">
+                                    @for (int i = 1; i <= 5; i++)
+                                    {
+                                        <span class="star-small @(i <= review.Rating ? "filled" : "")">★</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="review-meta">
+                                <span class="review-date">@review.Date.ToString("dd.MM.yyyy")</span>
+                                @if (review.UserName == currentUserName && !string.IsNullOrEmpty(currentUserName))
+                                {
+                                    <button class="delete-review-btn" @onclick="() => DeleteReview(review.Id)">🗑️</button>
+                                }
+                            </div>
+                        </div>
+                        <p class="review-comment">@review.Comment</p>
+                    </div>
+                }
+
+                @if (!book.Reviews.Any())
+                {
+                    <div class="no-reviews">😔 Пока нет отзывов. Будьте первым!</div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Book? book;
+    private string newUserName = "";
+    private int currentRating = 5;
+    private string newComment = "";
+    private string currentUserName = "";
+    private bool IsFavorite = false;
+
+    protected override void OnInitialized()
+    {
+        LoadBook();
+    }
+
+    private void LoadBook()
+    {
+        book = LibraryService.GetBookById(Id);
+        IsFavorite = LibraryService.IsFavorite(Id);
+        StateHasChanged();
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/");
+    }
+
+    private void DownloadPdf()
+    {
+        Navigation.NavigateTo(book!.PdfUrl, true);
+    }
+
+    private void ToggleFavorite()
+    {
+        if (IsFavorite)
+            LibraryService.RemoveFromFavorites(Id);
+        else
+            LibraryService.AddToFavorites(Id);
+
+        IsFavorite = !IsFavorite;
+        StateHasChanged();
+    }
+
+    private void SetRating(int rating)
+    {
+        currentRating = rating;
+        StateHasChanged();
+    }
+
+    private void SubmitReview()
+    {
+        if (string.IsNullOrWhiteSpace(newComment)) return;
+
+        currentUserName = string.IsNullOrWhiteSpace(newUserName) ? "Гость" : newUserName;
+        book = LibraryService.AddReview(Id, newUserName, currentRating, newComment);
+
+        newUserName = "";
+        currentRating = 5;
+        newComment = "";
+        StateHasChanged();
+    }
+
+    private void DeleteReview(int reviewId)
+    {
+        if (LibraryService.DeleteReview(Id, reviewId, currentUserName))
+        {
+            LoadBook();
+        }
+    }
+}
